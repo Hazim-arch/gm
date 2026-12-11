@@ -3,14 +3,14 @@
 A lightweight, modular Bash CLI wrapper for managing multiple Git identities, isolated SSH keys, branches, and repositories from a single intuitive interface.
 
 **Features**
-• Multi-Account & SSH Isolation: Create separate profiles (e.g., personal, work) with dedicated Ed25519 SSH keys and automatic core.sshCommand binding (IdentitiesOnly=yes).
-• Streamlined Git Workflows: Save, push (auto-upstream), rebase-pull, soft-undo, and view clean commit graphs with short commands.
-• Repository & Branch Tracking: Track local and remote repositories, inspect public/private visibility, view tree-structured repo summaries, and clean up stale branches.
-• Smart Typo Suggestions: Built-in Levenshtein edit-distance matching suggests the closest valid command when you make a typo.
-• GitHub CLI (`gh`) Integration: Optionally create, rename, change visibility (public/private), and delete repositories directly on GitHub.
+	• Multi-Account & SSH Isolation: Create separate profiles (e.g., personal, work) with dedicated Ed25519 SSH keys and automatic core.sshCommand binding (IdentitiesOnly=yes).  
+	• Streamlined Git Workflows: Save, push (auto-upstream), rebase-pull, soft-undo, and view clean commit graphs with short commands.  
+	• Repository & Branch Tracking: Track local and remote repositories, inspect public/private visibility, view tree-structured repo summaries, and clean up stale branches.  	
+	• Smart Typo Suggestions: Built-in Levenshtein edit-distance matching suggests the closest valid command when you make a typo.  
+	• GitHub CLI (`gh`) Integration: Optionally create, rename, change visibility (public/private), and delete repositories directly on GitHub.  
 
 **Project Structure**
-Configuration and tracking registries are stored automatically in ~/.config/gm/:
+Configuration and tracking registries are stored automatically in ~/.config/gm/:  
 • `~/.config/gm/accounts.conf` — Saved user profiles and SSH key paths
 • `~/.config/gm/repos.conf` — Tracked local repositories and remotes
 
