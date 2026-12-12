@@ -935,6 +935,210 @@ gm-clone() {
     esac
 }
 
+# --- LIBRARY, PROJECT, WIKI, ISSUES, PULLS & ANALYTICS ---
+
+gm-library() {
+    local sub="${1:-list}"
+    shift 2>/dev/null || true
+
+    case "$sub" in
+        list|ls)
+            echo -e "\n${BOLD}GM Libraries & Dependencies:${RESET}"
+            if [[ -f "requirements.txt" ]]; then
+                echo -e "  ${B_CYAN}Python (requirements.txt):${RESET}"
+                grep -vE '^\s*(#|$)' requirements.txt | sed 's/^/    • /'
+            fi
+            if [[ -f "pyproject.toml" ]]; then
+                echo -e "  ${B_CYAN}Python (pyproject.toml):${RESET}"
+                grep -E '^\s*[a-zA-Z0-9_-]+\s*=' pyproject.toml | head -n 20 | sed 's/^/    • /'
+            fi
+            if [[ -f "package.json" ]]; then
+                echo -e "  ${B_CYAN}Node (package.json):${RESET}"
+                grep -E '"[^"]+":\s*"[^"]+"' package.json | sed 's/^/    • /'
+            fi
+            if [[ ! -f "requirements.txt" && ! -f "pyproject.toml" && ! -f "package.json" ]]; then
+                echo -e "$INFO No dependency manifest found in current directory."
+            fi
+            echo ""
+            ;;
+        add|install)
+            local pkg="$1"
+            [[ -z "$pkg" ]] && read -rp "$INPUT Library/package to install: " pkg
+            [[ -z "$pkg" ]] && { echo -e "$ERROR Package name cannot be empty."; exit 1; }
+            if [[ -f "pyproject.toml" ]] && command -v uv >/dev/null 2>&1; then
+                uv add "$pkg"
+            elif command -v pip >/dev/null 2>&1; then
+                pip install "$pkg" && pip freeze | grep -i "^${pkg%%[=<>]*}" >> requirements.txt
+            else
+                echo -e "$ERROR No supported package installer (uv/pip) found."
+                exit 1
+            fi
+            ;;
+        *)
+            invalid "$sub" "gm library" list add install
+            ;;
+    esac
+}
+
+gm-project() {
+    local sub="${1:-info}"
+    shift 2>/dev/null || true
+
+    case "$sub" in
+        info|status)
+            require_git_repo
+            local top_dir name branch commits files
+            top_dir=$(git rev-parse --show-toplevel)
+            name=$(basename "$top_dir")
+            branch=$(git symbolic-ref --short HEAD 2>/dev/null || echo "detached-HEAD")
+            commits=$(git rev-list --count HEAD 2>/dev/null || echo 0)
+            files=$(git ls-files 2>/dev/null | wc -l | tr -d ' ')
+            echo -e "\n${BOLD}Project Overview: ${B_CYAN}${name}${RESET}"
+            echo -e "  ${DIM}Path:${RESET}    $top_dir"
+            echo -e "  ${DIM}Branch:${RESET}  $branch"
+            echo -e "  ${DIM}Commits:${RESET} $commits"
+            echo -e "  ${DIM}Tracked:${RESET} $files file(s)"
+            echo ""
+            ;;
+        boards|list|ls)
+            if ! command -v gh >/dev/null 2>&1; then
+                echo -e "$WARN Install GitHub CLI ('gh') to view remote project boards."
+                return
+            fi
+            gh project list --owner "@me" 2>/dev/null || echo -e "$WARN Could not fetch projects. Run 'gh auth login' first."
+            ;;
+        *)
+            invalid "$sub" "gm project" info boards
+            ;;
+    esac
+}
+
+gm-wiki() {
+    require_git_repo
+    local remote_url wiki_url
+    remote_url=$(git remote get-url origin 2>/dev/null)
+    if [[ -z "$remote_url" ]]; then
+        echo -e "$ERROR No remote 'origin' set. Run: ${B_CYAN}gm change source <url>${RESET}"
+        exit 1
+    fi
+
+    wiki_url="${remote_url%.git}.wiki.git"
+    local sub="${1:-status}"
+    shift 2>/dev/null || true
+
+    case "$sub" in
+        clone)
+            local dest="${1:-.wiki}"
+            git clone "$wiki_url" "$dest" || {
+                echo -e "$WARN Could not clone wiki ('$wiki_url'). Make sure Wiki is enabled on the remote repo."
+                exit 1
+            }
+            echo -e "$INPUT Cloned wiki into '${BOLD}$dest${RESET}'."
+            ;;
+        open|url)
+            local web_url="${remote_url%.git}/wiki"
+            web_url="${web_url/git@github.com:/https://github.com/}"
+            echo -e "$INFO Wiki URL: ${BOLD}$web_url${RESET}"
+            ;;
+        status|*)
+            echo -e "$INFO Wiki remote target: ${BOLD}$wiki_url${RESET}"
+            ;;
+    esac
+}
+
+gm-issues() {
+    require_git_repo
+    if ! command -v gh >/dev/null 2>&1; then
+        echo -e "$WARN GitHub CLI ('gh') is required for 'gm issues'. Install 'gh' and run 'gh auth login'."
+        return
+    fi
+
+    local sub="${1:-list}"
+    shift 2>/dev/null || true
+
+    case "$sub" in
+        list|ls)
+            gh issue list "$@"
+            ;;
+        create|new)
+            local title="$1"
+            shift 2>/dev/null || true
+            [[ -z "$title" ]] && read -rp "$INPUT Issue title: " title
+            [[ -z "$title" ]] && { echo -e "$ERROR Issue title cannot be empty."; exit 1; }
+            gh issue create --title "$title" "$@"
+            ;;
+        close)
+            local num="$1"
+            [[ -z "$num" ]] && read -rp "$INPUT Issue number to close: " num
+            [[ -z "$num" ]] && { echo -e "$ERROR Issue number cannot be empty."; exit 1; }
+            gh issue close "$num"
+            ;;
+        *)
+            invalid "$sub" "gm issues" list create close
+            ;;
+    esac
+}
+
+gm-pulls() {
+    require_git_repo
+    if ! command -v gh >/dev/null 2>&1; then
+        echo -e "$WARN GitHub CLI ('gh') is required for 'gm pulls'. Install 'gh' and run 'gh auth login'."
+        return
+    fi
+
+    local sub="${1:-list}"
+    shift 2>/dev/null || true
+
+    case "$sub" in
+        list|ls)
+            gh pr list "$@"
+            ;;
+        create|new)
+            local title="$1"
+            shift 2>/dev/null || true
+            [[ -z "$title" ]] && read -rp "$INPUT Pull request title: " title
+            [[ -z "$title" ]] && { echo -e "$ERROR PR title cannot be empty."; exit 1; }
+            gh pr create --title "$title" --fill "$@"
+            ;;
+        checkout|co)
+            local num="$1"
+            [[ -z "$num" ]] && read -rp "$INPUT PR number to checkout: " num
+            [[ -z "$num" ]] && { echo -e "$ERROR PR number cannot be empty."; exit 1; }
+            gh pr checkout "$num"
+            ;;
+        merge)
+            local num="$1"
+            [[ -z "$num" ]] && read -rp "$INPUT PR number to merge: " num
+            [[ -z "$num" ]] && { echo -e "$ERROR PR number cannot be empty."; exit 1; }
+            gh pr merge "$num"
+            ;;
+        *)
+            invalid "$sub" "gm pulls" list create checkout merge
+            ;;
+    esac
+}
+
+gm-analytics() {
+    require_git_repo
+    local period="${1:-7 days ago}"
+
+    echo -e "\n${BOLD}Push & Commit Analytics${RESET} ${DIM}(since: ${period})${RESET}:"
+    local recent_commits
+    recent_commits=$(git rev-list --count --since="$period" HEAD 2>/dev/null || echo 0)
+    echo -e "  ${B_CYAN}Commits in window:${RESET} $recent_commits"
+
+    echo -e "  ${B_CYAN}Commits by author:${RESET}"
+    git shortlog -sn --since="$period" HEAD 2>/dev/null | sed 's/^/    /' || echo "    No commits in period"
+
+    echo -e "  ${B_CYAN}Recent pushed branches / refs:${RESET}"
+    git for-each-ref --sort=-committerdate refs/remotes/ \
+        --format='    %(refname:short) -> %(committerdate:relative) (%(contents:subject))' 2>/dev/null | head -n 8
+
+    echo -e "  ${B_CYAN}Code churn (files touched):${RESET}"
+    git log --since="$period" --stat --oneline 2>/dev/null | grep -E '^\s*[^|]+\s*\|' | wc -l | awk '{print "    " $1 " file touch(es)"}'
+    echo ""
+}
+
 # --- MAIN COMMAND ROUTER ---
 
 case "$1" in
@@ -986,10 +1190,34 @@ case "$1" in
         shift
         gm-log "$@"
         ;;
+    library|lib)
+        shift
+        gm-library "$@"
+        ;;
+    project|proj)
+        shift
+        gm-project "$@"
+        ;;
+    wiki)
+        shift
+        gm-wiki "$@"
+        ;;
+    issues|issue)
+        shift
+        gm-issues "$@"
+        ;;
+    pulls|pull-request|pr)
+        shift
+        gm-pulls "$@"
+        ;;
+    analytics|stats)
+        shift
+        gm-analytics "$@"
+        ;;
     help|"")
         help
         ;;
     *)
-        invalid "$1" "gm" create remove rm ls change switch current sync save push pull undo log help
+        invalid "$1" "gm" create remove rm ls change clone switch current sync save push pull undo log library project wiki issues pulls analytics help
         ;;
 esac
