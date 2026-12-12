@@ -224,6 +224,19 @@ remove-repo() {
 
 # --- LS FUNCTIONS ---
 
+ls-source() {
+    require_git_repo
+    local url
+    url=$(git remote get-url origin 2>/dev/null)
+    if [[ -z "$url" ]]; then
+        echo -e "$WARN No remote source ('origin') set. Run: ${B_CYAN}gm change source <url>${RESET}"
+        return
+    fi
+    local vis_tag
+    vis_tag=$(get_repo_visibility "$url")
+    echo -e "$INFO Source (origin): ${BOLD}$url${RESET} $vis_tag"
+}
+
 ls-branches() {
     require_git_repo
     local remote_url vis_tag
@@ -737,6 +750,10 @@ remove-router() {
 
 ls-router() {
     case "$1" in
+        source|origin)
+            shift
+            ls-source "$@"
+            ;;
         users|user)
             shift
             ls-users "$@"
@@ -771,6 +788,14 @@ ls-router() {
     esac
 }
 
+change-source() {
+    require_git_repo
+    local url="$1"
+    [[ -z "$url" ]] && read -rp "$INPUT Enter remote source URL: " url
+    [[ -z "$url" ]] && { echo -e "$ERROR Source URL cannot be empty."; exit 1; }
+    change-repo "$url"
+}
+
 change-router() {
     case "$1" in
         user|account)
@@ -789,12 +814,123 @@ change-router() {
             shift
             change-msg "$@"
             ;;
+        source|origin)
+            shift
+            change-source "$@"
+            ;;
         "")
             echo -e "$ERROR Missing subcommand for 'change'."
             help
             ;;
         *)
             invalid "$1" "gm change" user branch repo msg
+            ;;
+    esac
+}
+
+# --- CLONE FUNTIONS ---
+clone-repo() {
+    local url="$1"
+    local dest="$2"
+    local branch="$3"
+
+    [[ -z "$url" ]] && read -rp "$INPUT Enter repository URL to clone: " url
+    [[ -z "$url" ]] && { echo -e "$ERROR Repository URL cannot be empty."; exit 1; }
+
+    local -a cmd=(git clone)
+    [[ -n "$branch" ]] && cmd+=(-b "$branch")
+    cmd+=("$url")
+    [[ -n "$dest" ]] && cmd+=("$dest")
+
+    "${cmd[@]}" || exit 1
+
+    local target_dir
+    if [[ -n "$dest" ]]; then
+        target_dir="$(cd "$dest" && pwd)"
+    else
+        local repo_name
+        repo_name=$(basename "$url" .git)
+        target_dir="$(cd "$repo_name" && pwd)"
+    fi
+
+    register_repo "$target_dir" "$url"
+    echo -e "$INPUT Cloned and registered '${BOLD}$target_dir${RESET}'."
+}
+
+clone-branch() {
+    local branch_name="$1"
+    local url_or_dest="$2"
+
+    [[ -z "$branch_name" ]] && read -rp "$INPUT Enter branch name to clone/checkout: " branch_name
+    [[ -z "$branch_name" ]] && { echo -e "$ERROR Branch name cannot be empty."; exit 1; }
+
+    # If a remote URL is given, clone that repo directly onto the branch
+    if [[ "$url_or_dest" == http* || "$url_or_dest" == git@* || "$url_or_dest" == ssh://* ]]; then
+        clone-repo "$url_or_dest" "$3" "$branch_name"
+        return
+    fi
+
+    # Otherwise fetch & check out the branch inside the current Git repo
+    require_git_repo
+    git fetch origin || exit 1
+
+    if git show-ref --verify --quiet "refs/heads/$branch_name"; then
+        git checkout "$branch_name"
+    else
+        git checkout -b "$branch_name" --track "origin/$branch_name" || exit 1
+    fi
+    echo -e "$INPUT Checked out branch '${BOLD}$branch_name${RESET}'."
+}
+
+clone-user() {
+    local source_profile="$1"
+    local new_profile="$2"
+
+    [[ -z "$source_profile" ]] && { ls-users; read -rp "$INPUT Source profile to clone: " source_profile; }
+    [[ -z "$new_profile" ]] && read -rp "$INPUT New profile name: " new_profile
+
+    [[ -z "$source_profile" || -z "$new_profile" ]] && {
+        echo -e "$ERROR Both source and new profile names are required."
+        exit 1
+    }
+
+    local entry
+    entry=$(grep "^${source_profile}|" "$ACCOUNTS_FILE")
+    if [[ -z "$entry" ]]; then
+        echo -e "$ERROR Profile '$source_profile' not found."
+        exit 1
+    fi
+
+    if grep -q "^${new_profile}|" "$ACCOUNTS_FILE"; then
+        echo -e "$ERROR Profile '$new_profile' already exists."
+        exit 1
+    fi
+
+    IFS='|' read -r _ git_user git_email key_path <<< "$entry"
+    echo "${new_profile}|${git_user}|${git_email}|${key_path}" >> "$ACCOUNTS_FILE"
+    echo -e "$INPUT Cloned user profile '${BOLD}$source_profile${RESET}' -> '${BOLD}$new_profile${RESET}' ($git_user <$git_email>)."
+}
+
+gm-clone() {
+    case "$1" in
+        repo|repository)
+            shift
+            clone-repo "$@"
+            ;;
+        branch)
+            shift
+            clone-branch "$@"
+            ;;
+        user|account)
+            shift
+            clone-user "$@"
+            ;;
+        "")
+            echo -e "$ERROR Missing target for 'gm clone'. Use: repo, branch, or user."
+            exit 1
+            ;;
+        *)
+            invalid "$1" "gm clone" repo branch user
             ;;
     esac
 }
@@ -838,6 +974,10 @@ case "$1" in
     pull)
         shift
         gm-pull "$@"
+        ;;
+    clone)
+        shift
+        gm-clone "$@"
         ;;
     undo)
         gm-undo
