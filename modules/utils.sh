@@ -108,6 +108,7 @@ help() {
     ${RED}remove repo${RESET} ${DIM}<name-or-path>${RESET}                untrack repo & optionally delete folder
 
   ${B_BLUE}list commands:${RESET}
+    ${BLUE}ls source${RESET}                                 show current remote origin URL & visibility
     ${BLUE}ls users${RESET}                                  list all saved GM user profiles
     ${BLUE}ls branches${RESET}                               list branches with visibility & latest msg
     ${BLUE}ls repos${RESET}                                  list repos with visibility & latest msg
@@ -116,10 +117,16 @@ help() {
     ${BLUE}ls ignored${RESET}                                list all git-ignored files & folders
 
   ${B_YELLOW}change commands:${RESET}
+    ${YELLOW}change source${RESET} ${DIM}<url>${RESET}                         set or update origin remote URL
     ${YELLOW}change user${RESET} ${DIM}<new-name>${RESET}                    update active user's Git display name
     ${YELLOW}change branch${RESET} ${DIM}<new-name>${RESET}                  rename the current Git branch
     ${YELLOW}change repo${RESET} ${DIM}<url-or-folder>${RESET}               update origin remote URL or rename folder
     ${YELLOW}change msg${RESET} ${DIM}[file] <new-message>${RESET}           update latest commit msg or commit a file
+
+  ${B_CYAN}clone commands:${RESET}
+    ${CYAN}clone repo${RESET} ${DIM}<url> [folder] [branch]${RESET}        clone a repository & register it
+    ${CYAN}clone branch${RESET} ${DIM}<name> [url] [folder]${RESET}        checkout a branch or clone onto a branch
+    ${CYAN}clone user${RESET} ${DIM}<source> <new-profile>${RESET}          clone an existing GM user profile
 
   ${B_MAGENTA}account & workflow commands:${RESET}
     ${MAGENTA}switch${RESET} ${DIM}<profile>${RESET}                          switch active GM profile & SSH key
@@ -130,5 +137,6 @@ help() {
     ${MAGENTA}pull${RESET}                                      pull latest changes with rebase
     ${MAGENTA}undo${RESET}                                      undo last commit (keeps changes staged)
     ${MAGENTA}log${RESET} ${DIM}[count]${RESET}                               clean visual commit graph
+    ${MAGENTA}doctor${RESET}                                    run automatic checks & fix hints
     ${MAGENTA}help${RESET}                                      show help message"
 }
