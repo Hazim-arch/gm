@@ -128,13 +128,13 @@ help() {
     ${CYAN}clone branch${RESET} ${DIM}<name> [url] [folder]${RESET}        checkout a branch or clone onto a branch
     ${CYAN}clone user${RESET} ${DIM}<source> <new-profile>${RESET}          clone an existing GM user profile
 
-    ${B_BLUE}collaboration & project commands:${RESET}
-        ${BLUE}library${RESET} ${DIM}[list|add <pkg>]${RESET}            inspect or install project libraries
-        ${BLUE}project${RESET} ${DIM}[info|boards]${RESET}               show project summary or boards
-        ${BLUE}wiki${RESET} ${DIM}[status|url|clone [dir]]${RESET}      inspect or clone repository wiki
-        ${BLUE}issues${RESET} ${DIM}[list|create|close]${RESET}          manage repository issues via gh
-        ${BLUE}pulls${RESET} ${DIM}[list|create|checkout|merge]${RESET}  manage pull requests via gh
-        ${BLUE}analytics${RESET} ${DIM}["7 days ago"]${RESET}            show push/commit & activity stats
+  ${B_BLUE}collaboration & project commands:${RESET}
+    ${BLUE}library${RESET} ${DIM}[list|add <pkg>]${RESET}            inspect or install project libraries
+    ${BLUE}project${RESET} ${DIM}[info|boards]${RESET}               show project summary or boards
+    ${BLUE}wiki${RESET} ${DIM}[status|url|clone [dir]]${RESET}      inspect or clone repository wiki
+    ${BLUE}issues${RESET} ${DIM}[list|create|close]${RESET}          manage repository issues via gh
+    ${BLUE}pulls${RESET} ${DIM}[list|create|checkout|merge]${RESET}  manage pull requests via gh
+    ${BLUE}analytics${RESET} ${DIM}["7 days ago"]${RESET}            show push/commit & activity stats
 
   ${B_MAGENTA}account & workflow commands:${RESET}
     ${MAGENTA}switch${RESET} ${DIM}<profile>${RESET}                          switch active GM profile & SSH key
