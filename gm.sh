@@ -484,6 +484,84 @@ change-msg() {
 }
 
 # --- DIRECT GIT WORKFLOWS ---
+gm-doctor() {
+    echo -e "\n${BOLD}GM Automatic Troubleshooter${RESET}"
+    local issues=0
+
+    # 1. Check active identity
+    local name email ssh_cmd
+    name=$(git config user.name)
+    email=$(git config user.email)
+    ssh_cmd=$(git config core.sshCommand)
+
+    if [[ -z "$name" || -z "$email" ]]; then
+        echo -e "  ${B_RED}[FAIL]${RESET} Git user.name or user.email is unset."
+        echo -e "         ${DIM}Fix: run 'gm switch <profile>' or 'gm create account'${RESET}"
+        ((issues++))
+    else
+        echo -e "  ${B_GREEN}[OK]${RESET}   Identity: $name <$email>"
+    fi
+
+    # 2. Check SSH key if configured
+    if [[ -n "$ssh_cmd" ]]; then
+        local key_file
+        key_file=$(echo "$ssh_cmd" | sed -n 's/.*-i \([^ ]*\).*/\1/p')
+        if [[ -n "$key_file" && ! -f "$key_file" ]]; then
+            echo -e "  ${B_RED}[FAIL]${RESET} Configured SSH key missing: $key_file"
+            echo -e "         ${DIM}Fix: run 'gm switch <profile>' or recreate account${RESET}"
+            ((issues++))
+        else
+            echo -e "  ${B_GREEN}[OK]${RESET}   SSH key file exists: ${key_file:-default}"
+        fi
+    fi
+
+    # 3. Check if inside a Git repository
+    if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+        echo -e "  ${B_YELLOW}[WARN]${RESET} Not inside a Git repository."
+        echo -e "         ${DIM}Fix: cd into a repo or run 'gm create repo .'${RESET}"
+        echo ""
+        return
+    fi
+    echo -e "  ${B_GREEN}[OK]${RESET}   Inside Git repo: $(git rev-parse --show-toplevel)"
+
+    # 4. Check for at least one commit
+    if ! git rev-parse --verify HEAD >/dev/null 2>&1; then
+        echo -e "  ${B_RED}[FAIL]${RESET} Repository has no commits yet."
+        echo -e "         ${DIM}Fix: run 'gm save \"initial commit\"' before pushing${RESET}"
+        ((issues++))
+    else
+        local branch
+        branch=$(git symbolic-ref --short HEAD 2>/dev/null || echo "detached-HEAD")
+        echo -e "  ${B_GREEN}[OK]${RESET}   Active branch: $branch"
+    fi
+
+    # 5. Check remote 'origin'
+    local remote_url
+    remote_url=$(git remote get-url origin 2>/dev/null)
+    if [[ -z "$remote_url" ]]; then
+        echo -e "  ${B_RED}[FAIL]${RESET} Remote 'origin' is not set."
+        echo -e "         ${DIM}Fix: copy your repo URL from GitHub and run:${RESET}"
+        echo -e "         ${CYAN}gm change repo <your-repo-url>${RESET}"
+        ((issues++))
+    else
+        echo -e "  ${B_GREEN}[OK]${RESET}   Remote origin: $remote_url"
+        # 6. Probe remote reachability/auth
+        if ! GIT_TERMINAL_PROMPT=0 git ls-remote "$remote_url" HEAD >/dev/null 2>&1; then
+            echo -e "  ${B_RED}[FAIL]${RESET} Cannot reach or authenticate with '$remote_url'."
+            echo -e "         ${DIM}Fix: verify repo exists on GitHub, URL is right, or SSH key is added${RESET}"
+            ((issues++))
+        else
+            echo -e "  ${B_GREEN}[OK]${RESET}   Remote connection & auth verified."
+        fi
+    fi
+
+    echo ""
+    if (( issues == 0 )); then
+        echo -e "$INPUT No issues found! Everything looks ready.\n"
+    else
+        echo -e "$WARN Found $issues issue(s). Apply the suggested fixes above.\n"
+    fi
+}
 
 gm-sync() {
     echo -e "$INFO Scanning Git configurations and repository history for users..."
@@ -556,15 +634,27 @@ gm-push() {
     require_git_repo
     show_active_identity
 
+    if ! git rev-parse --verify HEAD >/dev/null 2>&1; then
+        echo -e "$ERROR Nothing to push—no commits exist yet."
+        echo -e "$INFO Auto-fix: run ${B_CYAN}gm save \"initial commit\"${RESET} first."
+        exit 1
+    fi
+
+    if ! git remote get-url origin >/dev/null 2>&1; then
+        echo -e "$ERROR Remote 'origin' is not configured for this repo."
+        echo -e "$INFO Auto-fix: run ${B_CYAN}gm change repo <repo-url>${RESET} (or run ${B_CYAN}gm doctor${RESET})."
+        exit 1
+    fi
+
     local branch
     branch=$(git symbolic-ref --short HEAD 2>/dev/null)
     [[ -z "$branch" ]] && { echo -e "$ERROR Cannot push from a detached HEAD."; exit 1; }
 
     if git rev-parse --abbrev-ref --symbolic-full-name "@{u}" >/dev/null 2>&1; then
-        git push "$@"
+        git push "$@" || { echo -e "$WARN Push failed. Run ${B_CYAN}gm doctor${RESET} to diagnose."; exit 1; }
     else
         echo -e "$INFO Publishing new branch '$branch' to origin..."
-        git push -u origin "$branch"
+        git push -u origin "$branch" || { echo -e "$WARN Push failed. Run ${B_CYAN}gm doctor${RESET} to diagnose."; exit 1; }
     fi
 }
 
